@@ -48,7 +48,7 @@
     "@opentelemetry/sdk-trace-base": "^2.11.0",
     "@pyroscope/nodejs": "^0.7.1",
     "@vercel/otel": "^2.2.0",
-    "browserslist": "^4.29.5",
+    "browserslist": "^4.29.6",
     "dayjs": "^1.11.23",
     "fp-ts": "^2.16.11",
     "next": "^16.4.5",
