@@ -5,7 +5,7 @@ FROM node:${NODE_VERSION}-trixie-slim AS base
 WORKDIR /app
 # Node.js 25 以降の公式イメージには corepack が同梱されないため、pnpm を npm で入れる。
 # バージョンは package.json の packageManager / mise.toml と Renovate が揃える。
-ARG PNPM_VERSION=12.9.0
+ARG PNPM_VERSION=12.23.0
 RUN npm install -g pnpm@${PNPM_VERSION}
 # Node.js 26 の node バイナリは libatomic に依存するが distroless/cc には含まれない。
 # アーキテクチャごとのディレクトリ名 (x86_64-linux-gnu / aarch64-linux-gnu) の差を
