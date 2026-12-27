@@ -1,11 +1,28 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import MarkdownText from '@/app/_components/MarkdownText';
+import MarkdownText, { MarkdownPreview } from '@/app/_components/MarkdownText';
 
 import { renderWithProviders, screen, waitFor, within } from './render';
 
 describe('MarkdownText', () => {
+  it.each([
+    { name: '本文', Component: MarkdownText },
+    { name: 'プレビュー', Component: MarkdownPreview },
+  ])('$nameで引用の装飾が後続の段落に及ばない', (view) => {
+    renderWithProviders(
+      <view.Component>{'> 引用文\n\n引用の外の段落'}</view.Component>
+    );
+
+    const quote = screen.getByRole('blockquote');
+    const paragraph = screen.getByText('引用の外の段落');
+    expect(quote).toHaveStyle({ borderLeftStyle: 'solid' });
+    expect(paragraph.parentElement).not.toHaveStyle({
+      borderLeftStyle: 'solid',
+    });
+    expect(paragraph).not.toHaveStyle({ textAlign: 'right' });
+  });
+
   it('Markdown 記法(強調・箇条書き)を実際の HTML 要素として描画する', () => {
     renderWithProviders(
       <MarkdownText>{'**太字**\n\n- 項目1\n- 項目2'}</MarkdownText>
