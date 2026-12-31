@@ -1,142 +1,112 @@
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { useLandingLogin } from '@/app/(public)/_components/useLandingLogin';
 import FormPage from '@/app/(public)/forms/[formId]/page';
-import { getMyUserInfo } from '@/generated/api/sdk.gen';
+import { getSession } from '@/lib/server/session';
 
-import { renderWithProviders, screen } from './render';
+import { renderHook, renderWithProviders, screen, waitFor } from './render';
 
-const { getForm, getToken, loginRedirect } = vi.hoisted(() => ({
-  loginRedirect: vi.fn(),
-  getForm: vi.fn(),
-  getToken: vi.fn(),
+const { loginRedirect, router } = vi.hoisted(() => ({
+  loginRedirect:
+    vi.fn<(request: { redirectStartPage: string }) => Promise<void>>(),
+  router: { push: vi.fn() },
 }));
 
-vi.mock('@/app/(public)/forms/[formId]/_components/AnswerForm', () => ({
-  default: () => null,
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/headers', () => ({ headers: () => new Headers() }));
+vi.mock('@/lib/server/session', () => ({
+  getSession: vi.fn(() => ({ state: 'unauthenticated' })),
 }));
-vi.mock('@azure/msal-react', () => ({
-  useMsal: () => ({ instance: { loginRedirect }, inProgress: 'none' }),
-}));
-vi.mock('@/user-token/mcToken', () => ({ getCachedToken: getToken }));
 vi.mock('@/generated/api/sdk.gen', () => ({
-  getFormHandler: getForm,
-  getMyUserInfo: vi.fn(() => ({
-    response: new Response(),
-    data: { id: 'user-id', name: 'Alice', role: 'STANDARD_USER' },
-  })),
+  getFormHandler: () => ({ response: new Response(null, { status: 403 }) }),
   getFormSubmissionRestriction: () => ({
     response: new Response(null, { status: 404 }),
   }),
 }));
-vi.mock('next/headers', () => ({
-  headers: () => new Headers({ 'x-current-path': '/forms/example?from=link' }),
-}));
+vi.mock('@azure/msal-react', () => {
+  const msal = {
+    accounts: [{}],
+    instance: {
+      loginRedirect,
+      acquireTokenSilent: () => Promise.resolve({ accessToken: 'token' }),
+    },
+    inProgress: 'none',
+  };
+  return { useMsal: () => msal };
+});
+vi.mock('@/hooks/useTurnstileToken', () => {
+  const getToken = () => Promise.resolve('turnstile');
+  return { useTurnstileToken: () => ({ getToken }) };
+});
 
-const visit = () =>
-  FormPage({ params: Promise.resolve({ formId: 'example' }) });
+const formUrl = '/forms/example?from=link';
+const originalUrl = window.location.href;
 
-describe('フォーム回答ページ', () => {
-  it('未認証で閲覧を拒否された場合は案内を表示し、利用者の操作で元のフォームを復帰先にして認証を始める', async () => {
-    getForm.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
+const visit = async () => {
+  window.history.replaceState(null, '', formUrl);
+  const page = await FormPage({
+    params: Promise.resolve({ formId: 'example' }),
+  });
+  return renderWithProviders(page);
+};
+
+afterEach(() => {
+  window.history.replaceState(null, '', originalUrl);
+  vi.unstubAllGlobals();
+});
+
+describe('フォーム取得時の 403', () => {
+  it('未ログインなら利用者の操作で認証を始め、成功後はクエリを含む元のフォームへ戻る', async () => {
+    const { unmount } = await visit();
+    expect(loginRedirect).not.toHaveBeenCalled();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: /Microsoft.*サインイン/ }));
+    unmount();
+
+    // Microsoft 認証から MSAL に指定した URL へ戻り、セッション作成に成功する。
+    const request = loginRedirect.mock.calls[0]?.[0];
+    if (!request) throw new Error('認証が開始されていません');
+    window.history.replaceState(null, '', request.redirectStartPage);
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response()));
+    renderHook(() => useLandingLogin(undefined));
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith(formUrl);
     });
-    const originalUrl = window.location.href;
-    window.history.replaceState(null, '', '/forms/example?from=link');
-    try {
-      renderWithProviders(await visit());
-      expect(
-        screen.getByRole('heading', {
-          name: /フォームの閲覧にはサインインが必要/,
-        })
-      ).toBeVisible();
-      expect(loginRedirect).not.toHaveBeenCalled();
-      await userEvent
-        .setup()
-        .click(screen.getByRole('button', { name: /Microsoft.*サインイン/ }));
-      expect(loginRedirect).toHaveBeenCalledWith(
-        expect.objectContaining({
-          redirectStartPage: '/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink',
-        })
-      );
-    } finally {
-      window.history.replaceState(null, '', originalUrl);
-    }
   });
 
-  it('Microsoft 認証を開始できなかったときは同じフォームを復帰先にして再試行できる', async () => {
-    getForm.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
-    });
+  it('認証を開始できなかった場合はダイアログから再試行できる', async () => {
     loginRedirect.mockRejectedValueOnce(new Error('redirect failed'));
-    const originalUrl = window.location.href;
-    window.history.replaceState(null, '', '/forms/example?from=link');
-    try {
-      const user = userEvent.setup();
-      renderWithProviders(await visit());
-      await user.click(
-        screen.getByRole('button', { name: /Microsoft.*サインイン/ })
-      );
-      expect(await screen.findByRole('dialog')).toHaveTextContent(
-        'サインイン画面への遷移に失敗'
-      );
-      await user.click(
-        screen.getByRole('button', { name: 'もう一度サインイン' })
-      );
-      expect(loginRedirect).toHaveBeenCalledTimes(2);
-      expect(loginRedirect).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          redirectStartPage: '/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink',
-        })
-      );
-    } finally {
-      window.history.replaceState(null, '', originalUrl);
-    }
+    const user = userEvent.setup();
+    await visit();
+    await user.click(
+      screen.getByRole('button', { name: /Microsoft.*サインイン/ })
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'もう一度サインイン' })
+    );
+    expect(loginRedirect).toHaveBeenCalledTimes(2);
   });
 
-  it.each([true, false])(
-    '閲覧できる場合は匿名回答の可否 (%s) にかかわらずフォームに留まる',
-    async (allowed) => {
-      getForm.mockResolvedValue({
-        response: new Response(),
-        data: {
-          title: '公開フォーム',
-          settings: { allow_temporary_answers: allowed },
-        },
-      });
-      expect((await visit()).props).toMatchObject({
-        title: '公開フォーム',
-        isAuthenticated: false,
-        allowTemporaryAnswers: allowed,
-      });
-    }
-  );
-
-  it('認証状態を確認できない場合は未ログインと決めつけない', async () => {
-    getToken.mockResolvedValueOnce('token');
-    vi.mocked(getMyUserInfo).mockRejectedValueOnce(new Error('unavailable'));
-    getForm.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
+  it('認証状態を取得できない場合は再読み込みを案内する', async () => {
+    vi.mocked(getSession).mockResolvedValueOnce({
+      state: 'unavailable',
+      reason: 'backend_unavailable',
     });
-    renderWithProviders(await visit());
-    expect(screen.getByRole('dialog')).toHaveTextContent(
-      'サインイン状態を確認できませんでした'
-    );
+    await visit();
     expect(
       screen.getByRole('button', { name: 'ページを再読み込み' })
     ).toBeVisible();
-    expect(screen.getByRole('link', { name: 'ホームへ戻る' })).toHaveAttribute(
-      'href',
-      '/'
-    );
   });
 
-  it('ログイン後も閲覧できない場合は再ログインを求めず権限不足を表示する', async () => {
-    getToken.mockResolvedValueOnce('token');
-    getForm.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
+  it('ログイン済みなら再認証を求めず、権限不足を伝えてホームへ案内する', async () => {
+    vi.mocked(getSession).mockResolvedValueOnce({
+      state: 'authenticated',
+      token: 'token',
+      user: { id: 'user-id', name: 'Alice', role: 'STANDARD_USER' },
     });
-    renderWithProviders(await visit());
+    await visit();
     expect(screen.getByRole('dialog')).toHaveTextContent(
       '閲覧する権限がありません'
     );

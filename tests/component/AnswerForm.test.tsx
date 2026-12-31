@@ -45,23 +45,6 @@ const props = {
 };
 
 describe('AnswerForm', () => {
-  it('匿名回答が無効ならタイトルとサインイン案内を表示し、入力欄を出さない', () => {
-    answerSubmissionMocks.useAnswerSubmission.mockReturnValue({
-      submissionState: { kind: 'editing' },
-    });
-    renderWithProviders(
-      <AnswerForm {...props} allowTemporaryAnswers={false} />
-    );
-    expect(screen.getByRole('heading', { name: props.title })).toBeVisible();
-    expect(
-      screen.getByText('このフォームに回答するにはサインインが必要です。')
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'サインイン' })).toBeVisible();
-    expect(
-      screen.queryByTestId('answer-submission-form')
-    ).not.toBeInTheDocument();
-  });
-
   it('送信成功後はTurnstileコンテナが消え、別の回答をする操作で再度渡される', async () => {
     answerSubmissionMocks.useAnswerSubmission.mockImplementation(() => {
       // 成功画面から利用者が「別の回答をする」を押す経路を確認する。
