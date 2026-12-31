@@ -1,7 +1,8 @@
 'use client';
 
-import { Alert, Stack } from '@mui/material';
+import { Alert, Box, Stack, Typography } from '@mui/material';
 
+import { SigninButton } from '@/app/_components/SigninButton';
 import type { GetQuestionsResponse } from '@/lib/api-types';
 import { formatRestrictionExpiration } from '@/lib/restrictions/expiration';
 
@@ -17,7 +18,8 @@ interface Props {
   formId: string;
   title: string;
   description: string;
-  isTemporary: boolean;
+  isAuthenticated: boolean;
+  allowTemporaryAnswers: boolean;
   restriction: SubmissionRestriction | null;
   turnstileSiteKey: string | undefined;
 }
@@ -31,10 +33,13 @@ const AnswerForm = ({
   formId,
   title,
   description,
-  isTemporary,
+  isAuthenticated,
+  allowTemporaryAnswers,
   restriction,
   turnstileSiteKey,
 }: Props) => {
+  // 未ログインかつフォームが未ログイン回答を許可している場合のみ匿名回答モード。
+  const isTemporary = !isAuthenticated && allowTemporaryAnswers;
   const {
     submissionState,
     submitAnswers,
@@ -42,32 +47,54 @@ const AnswerForm = ({
     turnstileContainerRef,
   } = useAnswerSubmission(formId, isTemporary, turnstileSiteKey);
 
-  if (submissionState.kind === 'submitted') {
-    return <AnswerSubmissionSuccess onReset={resetSubmissionState} />;
-  }
+  const content = (() => {
+    if (submissionState.kind === 'submitted') {
+      return <AnswerSubmissionSuccess onReset={resetSubmissionState} />;
+    }
 
-  return (
-    <Stack spacing={0} sx={{ width: '100%' }}>
-      {restriction && (
-        <Alert
-          severity="error"
-          sx={{ width: '100%', maxWidth: 800, mx: 'auto', mb: 2 }}
-        >
-          <RestrictionMessage restriction={restriction} />
-        </Alert>
-      )}
-      <SubmissionErrorAlert submissionState={submissionState} />
-      <AnswerSubmissionForm
-        questions={questions}
-        title={title}
-        description={description}
-        isTemporary={isTemporary}
-        onSubmitAnswers={submitAnswers}
-        disabled={Boolean(restriction)}
-        turnstileContainerRef={turnstileContainerRef}
-      />
-    </Stack>
-  );
+    // 未ログインで、かつ未ログイン回答も許可されていない場合は回答できない。
+    if (!isAuthenticated && !allowTemporaryAnswers) {
+      return (
+        <Box sx={{ width: '100%', maxWidth: 800, mx: 'auto' }}>
+          <Typography variant="h4" component="h1" gutterBottom>
+            {title}
+          </Typography>
+          <Alert
+            severity="info"
+            action={<SigninButton />}
+            sx={{ alignItems: 'center' }}
+          >
+            このフォームに回答するにはサインインが必要です。
+          </Alert>
+        </Box>
+      );
+    }
+
+    return (
+      <Stack spacing={0} sx={{ width: '100%' }}>
+        {restriction && (
+          <Alert
+            severity="error"
+            sx={{ width: '100%', maxWidth: 800, mx: 'auto', mb: 2 }}
+          >
+            <RestrictionMessage restriction={restriction} />
+          </Alert>
+        )}
+        <SubmissionErrorAlert submissionState={submissionState} />
+        <AnswerSubmissionForm
+          questions={questions}
+          title={title}
+          description={description}
+          isTemporary={isTemporary}
+          onSubmitAnswers={submitAnswers}
+          disabled={Boolean(restriction)}
+          turnstileContainerRef={turnstileContainerRef}
+        />
+      </Stack>
+    );
+  })();
+
+  return content;
 };
 
 const SubmissionErrorAlert = ({

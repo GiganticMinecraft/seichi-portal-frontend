@@ -14,6 +14,7 @@ import { useSearchParams } from 'next/navigation';
 
 import { TurnstileWidget } from '@/app/_components/TurnstileWidget';
 import type { GetFormsResponse } from '@/lib/api-types';
+import { isFormAnswerPage } from '@/lib/redirect';
 
 import { PublicFormList } from './PublicFormList';
 import { useLandingLogin } from './useLandingLogin';
@@ -42,8 +43,8 @@ const ProcessingState = () => (
 
 const SignInMessage = () => {
   const redirectTo = useSearchParams().get('redirectTo');
-  return redirectTo && /^\/forms\/[^/?#]+(?:[?#]|$)/.test(redirectTo)
-    ? 'このフォームに回答するにはサインインが必要です。'
+  return redirectTo && isFormAnswerPage(redirectTo)
+    ? 'このフォームを閲覧するにはサインインが必要です。'
     : 'サインインするとすべての機能をご利用いただけます';
 };
 

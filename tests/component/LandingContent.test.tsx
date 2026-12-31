@@ -24,7 +24,7 @@ it.each([
       <LandingContent publicForms={[]} turnstileSiteKey={undefined} />
     );
     const message = screen.queryByText(
-      'このフォームに回答するにはサインインが必要です。'
+      'このフォームを閲覧するにはサインインが必要です。'
     );
     if (showMessage) expect(message).toBeVisible();
     else expect(message).not.toBeInTheDocument();

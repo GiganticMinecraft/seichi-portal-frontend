@@ -5,7 +5,7 @@ import { useMsal } from '@azure/msal-react';
 import { useState } from 'react';
 
 import { useHasHydrated } from '@/hooks/useHasHydrated';
-import { getLoginUrl } from '@/lib/redirect';
+import { getLoginUrl, isFormAnswerPage } from '@/lib/redirect';
 
 const DEFAULT_REDIRECT_ERROR_MESSAGE = 'サインイン画面への遷移に失敗しました。';
 
@@ -15,6 +15,13 @@ type UseRedirectLoginOptions = {
 
 const loginRequest = {
   scopes: ['XboxLive.signin offline_access'],
+};
+
+const getPostLoginTarget = () => {
+  const { pathname, search } = window.location;
+  if (pathname === '/') return new URLSearchParams(search).get('redirectTo');
+  if (isFormAnswerPage(pathname)) return pathname + search;
+  return null;
 };
 
 export const useRedirectLogin = (options?: UseRedirectLoginOptions) => {
@@ -29,13 +36,9 @@ export const useRedirectLogin = (options?: UseRedirectLoginOptions) => {
     setErrorMessage(null);
     try {
       // Microsoft 認証から戻った後も、ログイン画面で元のページを復元できるようにする。
-      const target =
-        window.location.pathname === '/'
-          ? new URLSearchParams(window.location.search).get('redirectTo')
-          : null;
       await instance.loginRedirect({
         ...loginRequest,
-        redirectStartPage: getLoginUrl(target),
+        redirectStartPage: getLoginUrl(getPostLoginTarget()),
       });
     } catch (error: unknown) {
       console.error(

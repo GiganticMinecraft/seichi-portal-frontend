@@ -29,30 +29,33 @@ const visit = () =>
   FormPage({ params: Promise.resolve({ formId: 'example' }) });
 
 describe('フォーム回答ページ', () => {
-  it.each([
-    { status: 403, data: undefined },
-    { status: 200, data: { settings: { allow_temporary_answers: false } } },
-  ])(
-    '未認証で回答できない場合は取得結果が $status でも復帰先を保持してログインへ遷移する',
-    async ({ status, data }) => {
+  it('未認証で閲覧を拒否された場合は復帰先を保持してログインへ遷移する', async () => {
+    getForm.mockResolvedValue({
+      response: new Response(null, { status: 403 }),
+    });
+    await expect(visit()).rejects.toHaveProperty(
+      'digest',
+      expect.stringContaining('/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink')
+    );
+  });
+
+  it.each([true, false])(
+    '閲覧できる場合は匿名回答の可否 (%s) にかかわらずフォームに留まる',
+    async (allowed) => {
       getForm.mockResolvedValue({
-        response: new Response(null, { status }),
-        data,
+        response: new Response(),
+        data: {
+          title: '公開フォーム',
+          settings: { allow_temporary_answers: allowed },
+        },
       });
-      await expect(visit()).rejects.toHaveProperty(
-        'digest',
-        expect.stringContaining('/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink')
-      );
+      expect((await visit()).props).toMatchObject({
+        title: '公開フォーム',
+        isAuthenticated: false,
+        allowTemporaryAnswers: allowed,
+      });
     }
   );
-
-  it('匿名回答を許可したフォームは未認証のまま回答できる', async () => {
-    getForm.mockResolvedValue({
-      response: new Response(),
-      data: { settings: { allow_temporary_answers: true } },
-    });
-    expect((await visit()).props).toMatchObject({ isTemporary: true });
-  });
 
   it('ログイン後も閲覧できない場合は再ログインを求めず権限不足を表示する', async () => {
     getToken.mockResolvedValueOnce('token');

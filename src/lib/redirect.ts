@@ -22,3 +22,6 @@ export const getLoginUrl = (target: string | null | undefined) => {
     ? '/'
     : `/?redirectTo=${encodeURIComponent(redirectTo)}`;
 };
+
+export const isFormAnswerPage = (target: string) =>
+  /^\/forms\/[^/?#]+(?:[?#]|$)/.test(target);

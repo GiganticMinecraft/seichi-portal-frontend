@@ -70,12 +70,8 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
     isAuthenticated ? fetchOwnRestriction(session) : Promise.resolve(null),
   ]);
 
-  // 閲覧自体に制限がある場合は、匿名回答の設定を取得する前に 403 になる。
-  if (!isAuthenticated && !form?.settings.allow_temporary_answers) {
-    await requireUser();
-  }
-
   if (!form) {
+    if (!isAuthenticated) await requireUser();
     return (
       <Alert severity="error">このフォームを閲覧する権限がありません。</Alert>
     );
@@ -87,7 +83,8 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
       formId={formId}
       title={form.title}
       description={form.description}
-      isTemporary={!isAuthenticated}
+      isAuthenticated={isAuthenticated}
+      allowTemporaryAnswers={form.settings.allow_temporary_answers}
       restriction={restriction}
       turnstileSiteKey={getTurnstileSiteKey()}
     />
