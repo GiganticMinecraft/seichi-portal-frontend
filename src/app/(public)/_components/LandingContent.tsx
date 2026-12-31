@@ -10,6 +10,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import { useSearchParams } from 'next/navigation';
 
 import { TurnstileWidget } from '@/app/_components/TurnstileWidget';
 import type { GetFormsResponse } from '@/lib/api-types';
@@ -38,6 +39,13 @@ const ProcessingState = () => (
     <CircularProgress />
   </Container>
 );
+
+const SignInMessage = () => {
+  const redirectTo = useSearchParams().get('redirectTo');
+  return redirectTo && /^\/forms\/[^/?#]+(?:[?#]|$)/.test(redirectTo)
+    ? 'このフォームに回答するにはサインインが必要です。'
+    : 'サインインするとすべての機能をご利用いただけます';
+};
 
 type LandingViewProps = {
   onLogin: () => void;
@@ -73,7 +81,9 @@ const LandingView = ({
       <Box sx={{ width: '100%', maxWidth: 'sm' }}>
         <Alert severity="info" sx={{ mb: 3, textAlign: 'left' }}>
           <Typography variant="body2" component="div">
-            <strong>サインインするとすべての機能をご利用いただけます</strong>
+            <strong>
+              <SignInMessage />
+            </strong>
             <br />
             整地鯖でプレイしたことのある、Minecraftアカウントに紐づいた
             Microsoftアカウントでサインインしてください。
