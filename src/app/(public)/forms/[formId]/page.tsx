@@ -1,7 +1,8 @@
-import { Alert } from '@mui/material';
+import { Alert, Container, Stack, Typography } from '@mui/material';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { SigninButton } from '@/app/_components/SigninButton';
 import { getSeichiProxyHeaders, getTurnstileSiteKey } from '@/env.server';
 import * as sdk from '@/generated/api/sdk.gen';
 import {
@@ -11,7 +12,7 @@ import {
   requireBackendDataOrNotFound,
   serverApiClient,
 } from '@/lib/server/backend';
-import { getSession, requireUser } from '@/lib/server/session';
+import { getSession } from '@/lib/server/session';
 
 import AnswerForm from './_components/AnswerForm';
 import { toActiveSubmissionRestriction } from './_lib/submissionErrors';
@@ -44,6 +45,27 @@ const fetchOwnRestriction = async (session: {
   }
 };
 
+const FormSignInPrompt = () => (
+  <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
+    <Stack spacing={3}>
+      <Typography variant="h5" component="h1">
+        フォームの閲覧にはサインインが必要です
+      </Typography>
+      <Typography>
+        このフォームの閲覧権限を確認します。整地鯖でプレイしたことのある
+        Minecraft アカウントに紐づいた Microsoft
+        アカウントでサインインしてください。
+      </Typography>
+      <Typography color="textSecondary">
+        サインイン後、このフォームに戻ります。閲覧権限がない場合は、サインインしても内容を確認できません。
+      </Typography>
+      <SigninButton variant="contained">
+        Microsoft アカウントでサインイン
+      </SigninButton>
+    </Stack>
+  </Container>
+);
+
 const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
   const session = await getSession();
   const isAuthenticated = session.state === 'authenticated';
@@ -71,7 +93,14 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
   ]);
 
   if (!form) {
-    if (!isAuthenticated) await requireUser();
+    if (session.state === 'unauthenticated') return <FormSignInPrompt />;
+    if (session.state === 'unavailable') {
+      return (
+        <Alert severity="error">
+          サインイン状態を確認できませんでした。時間をおいて再度お試しください。
+        </Alert>
+      );
+    }
     return (
       <Alert severity="error">このフォームを閲覧する権限がありません。</Alert>
     );
