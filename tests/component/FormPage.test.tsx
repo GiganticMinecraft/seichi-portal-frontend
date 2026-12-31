@@ -45,7 +45,11 @@ describe('フォーム回答ページ', () => {
     window.history.replaceState(null, '', '/forms/example?from=link');
     try {
       renderWithProviders(await visit());
-      expect(screen.getByText(/閲覧権限を確認/)).toBeVisible();
+      expect(
+        screen.getByRole('heading', {
+          name: /フォームの閲覧にはサインインが必要/,
+        })
+      ).toBeVisible();
       expect(loginRedirect).not.toHaveBeenCalled();
       await userEvent
         .setup()

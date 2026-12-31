@@ -53,12 +53,8 @@ const FormSignInPrompt = () => (
         フォームの閲覧にはサインインが必要です
       </Typography>
       <Typography>
-        このフォームの閲覧権限を確認します。整地鯖でプレイしたことのある
-        Minecraft アカウントに紐づいた Microsoft
+        整地鯖でプレイしたことのある Minecraft アカウントに紐づいた Microsoft
         アカウントでサインインしてください。
-      </Typography>
-      <Typography color="textSecondary">
-        サインイン後、このフォームに戻ります。閲覧権限がない場合は、サインインしても内容を確認できません。
       </Typography>
       <SigninButton variant="contained">
         Microsoft アカウントでサインイン
