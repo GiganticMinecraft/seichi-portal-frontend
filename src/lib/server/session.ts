@@ -8,7 +8,7 @@ import { AccessError } from '@/lib/accessError';
 import { userInfoResponseSchema } from '@/lib/api/schemas';
 import type { CurrentUser } from '@/lib/currentUser';
 import { getPostLoginRedirectCookie } from '@/lib/postLoginRedirect';
-import { normalizeRedirectTarget } from '@/lib/redirect';
+import { getLoginUrl } from '@/lib/redirect';
 import { getCachedToken } from '@/user-token/mcToken';
 
 import {
@@ -127,14 +127,11 @@ export const requireUser = async (
 
   if (session.state === 'unauthenticated') {
     const requestHeaders = await headers();
-    const redirectTo = normalizeRedirectTarget(
-      requestHeaders.get('x-current-path') ??
-        (await getPostLoginRedirectCookie(cookie))
-    );
     redirect(
-      redirectTo && redirectTo !== '/'
-        ? `/?redirectTo=${encodeURIComponent(redirectTo)}`
-        : '/'
+      getLoginUrl(
+        requestHeaders.get('x-current-path') ??
+          (await getPostLoginRedirectCookie(cookie))
+      )
     );
   }
 

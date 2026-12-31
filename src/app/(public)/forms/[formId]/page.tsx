@@ -1,6 +1,9 @@
+import { Container, Stack, Typography } from '@mui/material';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import ErrorDialog from '@/app/_components/ErrorDialog';
+import { SigninButton } from '@/app/_components/SigninButton';
 import { getSeichiProxyHeaders, getTurnstileSiteKey } from '@/env.server';
 import * as sdk from '@/generated/api/sdk.gen';
 import {
@@ -43,6 +46,23 @@ const fetchOwnRestriction = async (session: {
   }
 };
 
+const FormSignInPrompt = () => (
+  <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
+    <Stack spacing={3}>
+      <Typography variant="h5" component="h1">
+        フォームの閲覧にはサインインが必要です
+      </Typography>
+      <Typography>
+        整地鯖でプレイしたことのある Minecraft アカウントに紐づいた Microsoft
+        アカウントでサインインしてください。
+      </Typography>
+      <SigninButton variant="contained">
+        Microsoft アカウントでサインイン
+      </SigninButton>
+    </Stack>
+  </Container>
+);
+
 const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
   const session = await getSession();
   const isAuthenticated = session.state === 'authenticated';
@@ -62,9 +82,31 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
             }),
         path: { form_id: formId },
       })
-    ),
+    ).catch((error: unknown) => {
+      if (error instanceof BackendError && error.status === 403) return null;
+      throw error;
+    }),
     isAuthenticated ? fetchOwnRestriction(session) : Promise.resolve(null),
   ]);
+
+  if (!form) {
+    if (session.state === 'unauthenticated') return <FormSignInPrompt />;
+    if (session.state === 'unavailable') {
+      return (
+        <ErrorDialog
+          title="サインイン状態を確認できませんでした"
+          message="時間をおいてから、このページを再読み込みしてください。"
+        />
+      );
+    }
+    return (
+      <ErrorDialog
+        status={403}
+        title="このフォームを閲覧する権限がありません"
+        message="ホームに戻ってサインイン中のアカウントを確認してください。正しいアカウントでも閲覧できない場合は、フォームの作成者にお問い合わせください。"
+      />
+    );
+  }
 
   return (
     <AnswerForm

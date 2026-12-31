@@ -15,3 +15,13 @@ export const normalizeRedirectTarget = (
 
   return redirectTo;
 };
+
+export const getLoginUrl = (target: string | null | undefined) => {
+  const redirectTo = normalizeRedirectTarget(target);
+  return redirectTo === '/'
+    ? '/'
+    : `/?redirectTo=${encodeURIComponent(redirectTo)}`;
+};
+
+export const isFormAnswerPage = (target: string) =>
+  /^\/forms\/[^/?#]+(?:[?#]|$)/.test(target);
