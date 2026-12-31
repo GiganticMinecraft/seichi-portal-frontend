@@ -38,8 +38,7 @@ const props = {
   formId: 'form-id',
   title: 'フォームタイトル',
   description: '',
-  isAuthenticated: false,
-  allowTemporaryAnswers: true,
+  isTemporary: true,
   restriction: null,
   turnstileSiteKey: 'site-key',
 };

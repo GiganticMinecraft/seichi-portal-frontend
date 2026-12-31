@@ -84,6 +84,23 @@ describe('SigninButton', () => {
     setGlobalInProgress(InteractionStatus.None);
   });
 
+  it('Microsoft 認証を往復してもフォームの復帰先を保持する', async () => {
+    const loginUrl = '/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink';
+    const originalUrl = window.location.href;
+    window.history.replaceState(null, '', loginUrl);
+    try {
+      renderWithProviders(<SigninButton />);
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'サインイン' }));
+      expect(loginRedirectMock).toHaveBeenCalledWith(
+        expect.objectContaining({ redirectStartPage: loginUrl })
+      );
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
+  });
+
   it('loginRedirect解決前は連打を防ぎ、rejectした後は再度サインインできる', async () => {
     const firstAttempt: Deferred<void> = createDeferred();
     // 実際のMSALはloginRedirect呼び出しと同時にinProgressをLoginへ遷移させる。

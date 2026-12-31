@@ -1,3 +1,4 @@
+import { Alert } from '@mui/material';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
@@ -10,7 +11,7 @@ import {
   requireBackendDataOrNotFound,
   serverApiClient,
 } from '@/lib/server/backend';
-import { getSession } from '@/lib/server/session';
+import { getSession, requireUser } from '@/lib/server/session';
 
 import AnswerForm from './_components/AnswerForm';
 import { toActiveSubmissionRestriction } from './_lib/submissionErrors';
@@ -62,9 +63,23 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
             }),
         path: { form_id: formId },
       })
-    ),
+    ).catch((error: unknown) => {
+      if (error instanceof BackendError && error.status === 403) return null;
+      throw error;
+    }),
     isAuthenticated ? fetchOwnRestriction(session) : Promise.resolve(null),
   ]);
+
+  // 閲覧自体に制限がある場合は、匿名回答の設定を取得する前に 403 になる。
+  if (!isAuthenticated && !form?.settings.allow_temporary_answers) {
+    await requireUser();
+  }
+
+  if (!form) {
+    return (
+      <Alert severity="error">このフォームを閲覧する権限がありません。</Alert>
+    );
+  }
 
   return (
     <AnswerForm
@@ -72,8 +87,7 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
       formId={formId}
       title={form.title}
       description={form.description}
-      isAuthenticated={isAuthenticated}
-      allowTemporaryAnswers={form.settings.allow_temporary_answers}
+      isTemporary={!isAuthenticated}
       restriction={restriction}
       turnstileSiteKey={getTurnstileSiteKey()}
     />
