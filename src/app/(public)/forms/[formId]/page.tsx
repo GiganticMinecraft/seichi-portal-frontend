@@ -1,7 +1,8 @@
-import { Alert, Container, Stack, Typography } from '@mui/material';
+import { Container, Stack, Typography } from '@mui/material';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import ErrorDialog from '@/app/_components/ErrorDialog';
 import { SigninButton } from '@/app/_components/SigninButton';
 import { getSeichiProxyHeaders, getTurnstileSiteKey } from '@/env.server';
 import * as sdk from '@/generated/api/sdk.gen';
@@ -96,13 +97,18 @@ const Home = async ({ params }: { params: Promise<{ formId: string }> }) => {
     if (session.state === 'unauthenticated') return <FormSignInPrompt />;
     if (session.state === 'unavailable') {
       return (
-        <Alert severity="error">
-          サインイン状態を確認できませんでした。時間をおいて再度お試しください。
-        </Alert>
+        <ErrorDialog
+          title="サインイン状態を確認できませんでした"
+          message="時間をおいてから、このページを再読み込みしてください。"
+        />
       );
     }
     return (
-      <Alert severity="error">このフォームを閲覧する権限がありません。</Alert>
+      <ErrorDialog
+        status={403}
+        title="このフォームを閲覧する権限がありません"
+        message="ホームに戻ってサインイン中のアカウントを確認してください。正しいアカウントでも閲覧できない場合は、フォームの作成者にお問い合わせください。"
+      />
     );
   }
 

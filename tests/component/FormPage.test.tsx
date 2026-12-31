@@ -60,6 +60,36 @@ describe('フォーム回答ページ', () => {
     }
   });
 
+  it('Microsoft 認証を開始できなかったときは同じフォームを復帰先にして再試行できる', async () => {
+    getForm.mockResolvedValue({
+      response: new Response(null, { status: 403 }),
+    });
+    loginRedirect.mockRejectedValueOnce(new Error('redirect failed'));
+    const originalUrl = window.location.href;
+    window.history.replaceState(null, '', '/forms/example?from=link');
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(await visit());
+      await user.click(
+        screen.getByRole('button', { name: /Microsoft.*サインイン/ })
+      );
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
+        'サインイン画面への遷移に失敗'
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'もう一度サインイン' })
+      );
+      expect(loginRedirect).toHaveBeenCalledTimes(2);
+      expect(loginRedirect).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          redirectStartPage: '/?redirectTo=%2Fforms%2Fexample%3Ffrom%3Dlink',
+        })
+      );
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
+  });
+
   it.each([true, false])(
     '閲覧できる場合は匿名回答の可否 (%s) にかかわらずフォームに留まる',
     async (allowed) => {
@@ -85,10 +115,16 @@ describe('フォーム回答ページ', () => {
       response: new Response(null, { status: 403 }),
     });
     renderWithProviders(await visit());
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('dialog')).toHaveTextContent(
       'サインイン状態を確認できませんでした'
     );
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'ページを再読み込み' })
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'ホームへ戻る' })).toHaveAttribute(
+      'href',
+      '/'
+    );
   });
 
   it('ログイン後も閲覧できない場合は再ログインを求めず権限不足を表示する', async () => {
@@ -97,9 +133,15 @@ describe('フォーム回答ページ', () => {
       response: new Response(null, { status: 403 }),
     });
     renderWithProviders(await visit());
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('dialog')).toHaveTextContent(
       '閲覧する権限がありません'
     );
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'ホームへ戻る' })).toHaveAttribute(
+      'href',
+      '/'
+    );
+    expect(
+      screen.queryByRole('button', { name: /サインイン/ })
+    ).not.toBeInTheDocument();
   });
 });
